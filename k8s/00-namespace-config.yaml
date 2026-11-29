@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: medisync
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: medisync-secrets
+  namespace: medisync
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: "medisync"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-init-sql
+  namespace: medisync
+data:
+  init-databases.sql: |
+    CREATE DATABASE patient_db;
+    CREATE DATABASE doctor_db;
+    CREATE DATABASE appointment_db;
+    CREATE DATABASE billing_db;
