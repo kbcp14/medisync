@@ -21,7 +21,9 @@ spec:
             - containerPort: 80
           env:
             - name: DNS_RESOLVER
-              value: "kube-dns.kube-system.svc.cluster.local"
+              value: {{ .Values.frontend.dnsResolver | quote }}
+            - name: SERVICE_SUFFIX
+              value: ".{{ .Release.Namespace }}.svc.cluster.local"
           readinessProbe:
             httpGet: { path: /health, port: 80 }
             initialDelaySeconds: 3

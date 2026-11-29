@@ -6,22 +6,22 @@ server {
   resolver ${DNS_RESOLVER} valid=5s;
 
   location /api/patient/ {
-    set $upstream http://patient-service:8000;
+    set $upstream http://patient-service${SERVICE_SUFFIX}:8000;
     rewrite ^/api/patient/(.*)$ /$1 break;
     proxy_pass $upstream;
   }
   location /api/doctor/ {
-    set $upstream http://doctor-service:8000;
+    set $upstream http://doctor-service${SERVICE_SUFFIX}:8000;
     rewrite ^/api/doctor/(.*)$ /$1 break;
     proxy_pass $upstream;
   }
   location /api/appointment/ {
-    set $upstream http://appointment-service:8000;
+    set $upstream http://appointment-service${SERVICE_SUFFIX}:8000;
     rewrite ^/api/appointment/(.*)$ /$1 break;
     proxy_pass $upstream;
   }
   location /api/billing/ {
-    set $upstream http://billing-service:8000;
+    set $upstream http://billing-service${SERVICE_SUFFIX}:8000;
     rewrite ^/api/billing/(.*)$ /$1 break;
     proxy_pass $upstream;
   }
