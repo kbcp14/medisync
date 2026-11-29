@@ -1,0 +1,33 @@
+postgres:
+  image: postgres:16
+  password: "medisync"
+  storage: 1Gi
+
+services:
+  patient:
+    image: medisync-patient-service:latest
+    replicas: 1
+    version: "1.0.0"
+  doctor:
+    image: medisync-doctor-service:latest
+    replicas: 1
+    version: "1.0.0"
+  appointment:
+    image: medisync-appointment-service:latest
+    replicas: 1
+    version: "1.0.0"
+    canary:
+      enabled: false
+      replicas: 1
+      version: "2.0.0"
+      image: medisync-appointment-service:latest
+  billing:
+    image: medisync-billing-service:latest
+    replicas: 1
+    version: "1.0.0"
+
+frontend:
+  image: medisync-frontend:latest
+  replicas: 1
+  nodePort: 30080
+  dnsResolver: "kube-dns.kube-system.svc.cluster.local"

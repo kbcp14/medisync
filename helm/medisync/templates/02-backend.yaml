@@ -1,0 +1,123 @@
+{{- $backends := list
+  (dict "name" "patient-service" "db" "patient_db" "cfg" .Values.services.patient "urls" (dict))
+  (dict "name" "doctor-service" "db" "doctor_db" "cfg" .Values.services.doctor "urls" (dict))
+  (dict "name" "appointment-service" "db" "appointment_db" "cfg" .Values.services.appointment "urls" (dict "PATIENT_SERVICE_URL" "http://patient-service:8000" "DOCTOR_SERVICE_URL" "http://doctor-service:8000"))
+  (dict "name" "billing-service" "db" "billing_db" "cfg" .Values.services.billing "urls" (dict "APPOINTMENT_SERVICE_URL" "http://appointment-service:8000" "DOCTOR_SERVICE_URL" "http://doctor-service:8000"))
+}}
+{{- range $backends }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .name }}
+spec:
+  replicas: {{ .cfg.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: {{ .name }}
+      track: stable
+  template:
+    metadata:
+      labels:
+        app: {{ .name }}
+        track: stable
+        version: {{ .cfg.version | quote }}
+    spec:
+      containers:
+        - name: {{ .name }}
+          image: {{ .cfg.image }}
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8000
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: medisync-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: "postgresql+psycopg://postgres:$(POSTGRES_PASSWORD)@db:5432/{{ .db }}"
+            - name: APP_VERSION
+              value: {{ .cfg.version | quote }}
+            {{- range $k, $v := .urls }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "256Mi" }
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /ready, port: 8000 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .name }}
+spec:
+  selector:
+    app: {{ .name }}
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+{{- end }}
+{{- if .Values.services.appointment.canary.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: appointment-service-canary
+spec:
+  replicas: {{ .Values.services.appointment.canary.replicas }}
+  selector:
+    matchLabels:
+      app: appointment-service
+      track: canary
+  template:
+    metadata:
+      labels:
+        app: appointment-service
+        track: canary
+        version: {{ .Values.services.appointment.canary.version | quote }}
+    spec:
+      containers:
+        - name: appointment-service
+          image: {{ .Values.services.appointment.canary.image }}
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8000
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: medisync-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: "postgresql+psycopg://postgres:$(POSTGRES_PASSWORD)@db:5432/appointment_db"
+            - name: PATIENT_SERVICE_URL
+              value: "http://patient-service:8000"
+            - name: DOCTOR_SERVICE_URL
+              value: "http://doctor-service:8000"
+            - name: APP_VERSION
+              value: {{ .Values.services.appointment.canary.version | quote }}
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "256Mi" }
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /ready, port: 8000 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+{{- end }}
