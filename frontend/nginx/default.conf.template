@@ -1,0 +1,37 @@
+server {
+  listen 80;
+  root /usr/share/nginx/html;
+  index index.html;
+
+  resolver ${DNS_RESOLVER} valid=5s;
+
+  location /api/patient/ {
+    set $upstream http://patient-service:8000;
+    rewrite ^/api/patient/(.*)$ /$1 break;
+    proxy_pass $upstream;
+  }
+  location /api/doctor/ {
+    set $upstream http://doctor-service:8000;
+    rewrite ^/api/doctor/(.*)$ /$1 break;
+    proxy_pass $upstream;
+  }
+  location /api/appointment/ {
+    set $upstream http://appointment-service:8000;
+    rewrite ^/api/appointment/(.*)$ /$1 break;
+    proxy_pass $upstream;
+  }
+  location /api/billing/ {
+    set $upstream http://billing-service:8000;
+    rewrite ^/api/billing/(.*)$ /$1 break;
+    proxy_pass $upstream;
+  }
+
+  location = /health {
+    default_type text/plain;
+    return 200 "ok";
+  }
+
+  location / {
+    try_files $uri /index.html;
+  }
+}

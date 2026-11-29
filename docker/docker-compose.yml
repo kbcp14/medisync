@@ -90,5 +90,19 @@ services:
     healthcheck: *health
     restart: unless-stopped
 
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        APP_VERSION: "${APP_VERSION:-1.0.0}"
+    ports:
+      - "3000:80"
+    depends_on:
+      - patient-service
+      - doctor-service
+      - appointment-service
+      - billing-service
+    restart: unless-stopped
+
 volumes:
   pgdata:
