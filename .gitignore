@@ -7,4 +7,5 @@ node_modules/
 *.tfstate
 *.tfstate.*
 .terraform/
-"@ | Set-Content .gitignore
+dist/
+"@ | Set-Content .gitignore 
