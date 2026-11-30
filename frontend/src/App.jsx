@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from "react";
 import { call } from "./api.js";
 
-const VERSION = import.meta.env.VITE_APP_VERSION || "2.1.2";
+const VERSION = import.meta.env.VITE_APP_VERSION || "2.2.0";
 const ACCENT = import.meta.env.VITE_ACCENT || "#0e7c86";
 const SERVICES = [
   { key: "patient", name: "patient-service", port: "8000", db: "patients_db", desc: "Patient registry & duplicate prevention" },
@@ -611,8 +611,8 @@ function BillingInvoices() {
     try {
       const [invs, p, d] = await Promise.all([
         call("billing", "/invoices"),
-        call("patient", "/patients"),
-        call("doctor", "/doctors"),
+        call("patient", "/patients").catch(() => []),
+        call("doctor", "/doctors").catch(() => []),
       ]);
       setInvoices(invs.slice().reverse());
       setPeople({
@@ -727,8 +727,8 @@ function Appointments() {
     try {
       const [a, p, d] = await Promise.all([
         call("appointment", "/appointments"),
-        call("patient", "/patients"),
-        call("doctor", "/doctors"),
+        call("patient", "/patients").catch(() => []),
+        call("doctor", "/doctors").catch(() => []),
       ]);
       setRows(a.slice().reverse());
       setNames({
@@ -813,10 +813,74 @@ function Appointments() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 5. SUB-TAB A: MICROSERVICES HEALTH & TOPOLOGY                              */
+/* 5. SUB-TAB A: MICROSERVICES HEALTH & ARCHITECTURE CONCEPTS                 */
 /* -------------------------------------------------------------------------- */
+const ARCHITECTURE_CONCEPTS = [
+  {
+    category: "Decomposition & Data",
+    title: "1. Domain-Driven Bounded Contexts",
+    impl: "4 independent FastAPI services (Patient, Doctor, Appointment, Billing) with single responsibility.",
+    proof: "services/*/app/main.py",
+  },
+  {
+    category: "Decomposition & Data",
+    title: "2. Database-per-Service Pattern",
+    impl: "Strict data isolation across patient_db, doctor_db, appointment_db, and billing_db — zero cross-DB joins.",
+    proof: "docker/init-databases.sql",
+  },
+  {
+    category: "Distributed Transactions",
+    title: "3. Saga Pattern & Compensation",
+    impl: "Orchestrated booking flow; if billing fails, compensating HTTP calls cancel the appointment & release the slot.",
+    proof: "billing-service (/pay) -> appointment (/cancel) -> doctor (/release)",
+  },
+  {
+    category: "Distributed Transactions",
+    title: "4. Optimistic Atomic Concurrency",
+    impl: "Conditional SQL UPDATE (WHERE is_booked = false) prevents double-booking race conditions on the same slot.",
+    proof: "doctor-service POST /slots/{id}/reserve",
+  },
+  {
+    category: "Event & State Audit",
+    title: "5. Event Sourcing / Immutable Audit Log",
+    impl: "Every state transition (REQUESTED, CONFIRMED, CANCELLED) is persisted as an append-only event stream.",
+    proof: "appointment_events table & GET /appointments/{id}/events",
+  },
+  {
+    category: "Resilience & Fault Tolerance",
+    title: "6. Fail-Fast Timeouts & Fault Isolation",
+    impl: "3.0s httpx client timeouts and decoupled /ready probes ensure one downed neighbor never cascades into a hang.",
+    proof: "httpx.Client(timeout=3.0) & isolated /ready SQL check",
+  },
+  {
+    category: "Resilience & Fault Tolerance",
+    title: "7. Chaos / Failure Injection Middleware",
+    impl: "Configurable FAIL_RATE env switch injects HTTP 500s on business routes while exempting /health and /ready.",
+    proof: "@app.middleware('http') inject_failures",
+  },
+  {
+    category: "Gateway & Discovery",
+    title: "8. API Gateway & CoreDNS Service Discovery",
+    impl: "Nginx reverse proxy routes /api/* via Kubernetes CoreDNS (.medisync.svc.cluster.local) with 5s TTL re-resolution.",
+    proof: "frontend/nginx/default.conf.template",
+  },
+  {
+    category: "Cloud-Native Orchestration",
+    title: "9. Liveness vs. Readiness Probes & Self-Healing",
+    impl: "Kubernetes restarts crashed containers via /health and gates traffic during STARTUP_DELAY warm-up via /ready.",
+    proof: "k8s/02-backend-services.yaml & helm/medisync/templates/",
+  },
+  {
+    category: "Cloud-Native Orchestration",
+    title: "10. Declarative Helm Packaging & Canary Releases",
+    impl: "Parameterized Helm charts enable zero-downtime rolling updates, weighted canary splits, and instant rollbacks.",
+    proof: "helm/medisync/values.yaml (Canary Deployments tab)",
+  },
+];
+
 function MicroservicesView() {
   const [status, setStatus] = useState({});
+  const [catFilter, setCatFilter] = useState("ALL");
 
   const poll = async () => {
     const next = {};
@@ -841,6 +905,11 @@ function MicroservicesView() {
   }, []);
 
   const readyCount = SERVICES.filter((s) => status[s.key]?.ready).length;
+  const categories = ["ALL", ...new Set(ARCHITECTURE_CONCEPTS.map((c) => c.category))];
+  const visibleConcepts =
+    catFilter === "ALL"
+      ? ARCHITECTURE_CONCEPTS
+      : ARCHITECTURE_CONCEPTS.filter((c) => c.category === catFilter);
 
   return (
     <>
@@ -850,27 +919,31 @@ function MicroservicesView() {
           <div className="val">{readyCount} / {SERVICES.length}</div>
         </div>
         <div className="kpi">
-          <div className="label">Namespace</div>
-          <div className="val" style={{ fontSize: 18 }}>medisync.svc.cluster.local</div>
+          <div className="label">Isolated Databases</div>
+          <div className="val">4 PostgreSQL DBs</div>
         </div>
         <div className="kpi">
-          <div className="label">API Gateway</div>
-          <div className="val" style={{ fontSize: 18 }}>Nginx Reverse Proxy</div>
+          <div className="label">Service Discovery</div>
+          <div className="val" style={{ fontSize: 16 }}>medisync.svc.cluster.local</div>
+        </div>
+        <div className="kpi">
+          <div className="label">Patterns Implemented</div>
+          <div className="val">{ARCHITECTURE_CONCEPTS.length} Core Patterns</div>
         </div>
       </div>
 
       <div className="row" style={{ marginBottom: 10 }}>
-        <h2>Microservices Health & Database Isolation</h2>
+        <h2>Live Microservices & Database Isolation</h2>
         <button className="link teal" onClick={poll}>Probe Now</button>
       </div>
 
-      <div className="grid">
+      <div className="grid" style={{ marginBottom: 22 }}>
         {SERVICES.map((svc) => {
           const st = status[svc.key];
           const state = !st ? "checking" : st.version === null ? "down" : st.ready ? "ready" : "notready";
           const label = { checking: "Checking…", down: "Unreachable", ready: "Ready", notready: "Not ready" }[state];
           return (
-            <div className="card" key={svc.key}>
+            <div className="card" key={svc.key} style={{ marginBottom: 0 }}>
               <div className="row">
                 <strong>{svc.name}</strong>
                 <span className={`badge ${state}`}>{label}</span>
@@ -878,17 +951,58 @@ function MicroservicesView() {
               <div className="muted" style={{ marginTop: 6 }}>{svc.desc}</div>
               <div style={{ marginTop: 10, fontSize: 13 }}>
                 <div>Version: <strong>v{st?.version ?? "—"}</strong></div>
-                <div>PostgreSQL DB: <code>{svc.db}</code></div>
+                <div>Database: <code>{svc.db}</code></div>
                 <div>Probe Latency: <strong>{st ? `${st.ms} ms` : "—"}</strong></div>
               </div>
             </div>
           );
         })}
       </div>
+
+      <div className="card">
+        <div className="row" style={{ marginBottom: 8 }}>
+          <div>
+            <h2 style={{ marginBottom: 2 }}>Microservices & Cloud-Native Concepts Implemented</h2>
+            <div className="muted">Architectural patterns engineered across Phases 1–7 of MediSync</div>
+          </div>
+        </div>
+
+        <div className="pill-tabs">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              className={`pill ${catFilter === cat ? "active" : ""}`}
+              onClick={() => setCatFilter(cat)}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Concept / Pattern</th>
+              <th>Domain</th>
+              <th>How It Works in MediSync</th>
+              <th>Code / Infra Artifact</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibleConcepts.map((c) => (
+              <tr key={c.title}>
+                <td><strong>{c.title}</strong></td>
+                <td><span className="chip">{c.category}</span></td>
+                <td>{c.impl}</td>
+                <td><code style={{ fontSize: 12 }}>{c.proof}</code></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }
-
 /* -------------------------------------------------------------------------- */
 /* 6. SUB-TAB B: CANARY DEPLOYMENTS & TRAFFIC SPLIT                           */
 /* -------------------------------------------------------------------------- */
@@ -1031,4 +1145,6 @@ export default function App() {
     </div>
   );
 }
+
+
 
