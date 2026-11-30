@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from "react";
 import { call } from "./api.js";
 
-const VERSION = import.meta.env.VITE_APP_VERSION || "2.1.0";
+const VERSION = import.meta.env.VITE_APP_VERSION || "2.1.2";
 const ACCENT = import.meta.env.VITE_ACCENT || "#0e7c86";
 const SERVICES = [
   { key: "patient", name: "patient-service", port: "8000", db: "patients_db", desc: "Patient registry & duplicate prevention" },
@@ -203,8 +203,8 @@ function PatientPortal() {
         body: {
           full_name: newName.trim(),
           email: normEmail,
-          phone: normPhone || null,
-          date_of_birth: newDob || null,
+          phone: normPhone,
+          date_of_birth: newDob,
         },
       });
       setRegMsg({ ok: true, text: `Registered ${created.full_name} (Patient ID #${created.id}) and selected for booking.` });
@@ -360,11 +360,11 @@ function PatientPortal() {
             <div className="form-row">
               <label>
                 Phone Number
-                <input placeholder="+91 98765 43210" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} />
+                <input required placeholder="+91 98765 43210" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} />
               </label>
               <label>
                 Date of Birth
-                <input type="date" value={newDob} onChange={(e) => setNewDob(e.target.value)} />
+                <input required type="date" value={newDob} onChange={(e) => setNewDob(e.target.value)} />
               </label>
             </div>
             <button className="secondary" type="submit">Register Patient</button>
@@ -1031,3 +1031,4 @@ export default function App() {
     </div>
   );
 }
+
