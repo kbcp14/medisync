@@ -1,11 +1,11 @@
-@"
 .venv/
 __pycache__/
 *.pyc
 node_modules/
 .env
+.env.*
+!.env.example
 *.tfstate
 *.tfstate.*
 .terraform/
 dist/
-"@ | Set-Content .gitignore 

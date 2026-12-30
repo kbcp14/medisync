@@ -98,7 +98,7 @@ services:
         ACCENT: "${FRONTEND_ACCENT:-#0e7c86}"
     ports: ["3000:80"]
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
       interval: 10s
       timeout: 3s
       retries: 5
